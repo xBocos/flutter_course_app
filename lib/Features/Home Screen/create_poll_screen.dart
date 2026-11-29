@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_course_app/Provider/poll_provider.dart';
+import 'package:flutter_course_app/Features/Provider/poll_provider.dart';
 import 'package:provider/provider.dart';
 
 class CreatePollScreen extends StatefulWidget {
@@ -11,6 +11,14 @@ class CreatePollScreen extends StatefulWidget {
 }
 
 class _CreatePollScreenState extends State<CreatePollScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<PollProvider>(context, listen: false).resetForm();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<PollProvider>(builder: (_, pollProvider, child) {
@@ -106,7 +114,8 @@ class _CreatePollScreenState extends State<CreatePollScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 10)),
                       onPressed: () {
-                        pollProvider.submitPoll(widget.currentUserId, context);
+                        pollProvider.checkSubmissionPossible(
+                            widget.currentUserId, context);
                       },
                       child: const Text(
                         "Create Poll",

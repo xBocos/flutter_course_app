@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_course_app/Services/AuthServices/auth_services.dart';
+import 'package:flutter_course_app/Features/AuthServices/auth_services.dart';
 
 class ForgetPasswordScreen extends StatefulWidget {
   const ForgetPasswordScreen({super.key});

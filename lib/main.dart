@@ -2,10 +2,10 @@ import 'dart:developer';
 
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter_course_app/Provider/auth_provider.dart';
-import 'package:flutter_course_app/Provider/poll_provider.dart';
-import 'package:flutter_course_app/Services/FirebaseNotifications/firebase_notification_service.dart';
-import 'package:flutter_course_app/Services/Onboarding/splash_screen.dart';
+import 'package:flutter_course_app/Features/Provider/auth_provider.dart';
+import 'package:flutter_course_app/Features/Provider/poll_provider.dart';
+import 'package:flutter_course_app/Features/FirebaseNotifications/firebase_notification_service.dart';
+import 'package:flutter_course_app/Features/Onboarding/splash_screen.dart';
 import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';

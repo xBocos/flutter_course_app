@@ -45,6 +45,10 @@ dependencies:
   provider: ^6.1.5+1
   firebase_messaging: ^16.0.4
   flutter_local_notifications: ^19.5.0
+  connectivity_plus: ^6.0.3
+  shared_preferences: ^2.2.3
+  sqflite: ^2.3.2
+  path: ^1.8.3
 
 dev_dependencies:
   flutter_test:

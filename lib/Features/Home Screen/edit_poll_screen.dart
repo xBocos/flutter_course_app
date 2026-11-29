@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_course_app/Provider/poll_provider.dart';
+import 'package:flutter_course_app/Features/Provider/poll_provider.dart';
 import 'package:provider/provider.dart';
 
 class EditPollScreen extends StatefulWidget {

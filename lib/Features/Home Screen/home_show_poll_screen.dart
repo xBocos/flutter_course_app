@@ -4,9 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_course_app/Services/Home%20Screen/create_poll_screen.dart';
-import 'package:flutter_course_app/Services/Home%20Screen/edit_poll_screen.dart';
-import 'package:flutter_course_app/Services/AuthServices/signin_screen.dart';
+import 'package:flutter_course_app/Features/Home%20Screen/create_poll_screen.dart';
+import 'package:flutter_course_app/Features/Home%20Screen/edit_poll_screen.dart';
+import 'package:flutter_course_app/Features/AuthServices/signin_screen.dart';
 import 'package:page_transition/page_transition.dart';
 
 class HomeShowPollScreen extends StatefulWidget {

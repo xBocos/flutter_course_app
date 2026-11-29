@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_course_app/Services/AuthServices/auth_services.dart';
-import 'package:flutter_course_app/Services/Home%20Screen/home_show_poll_screen.dart';
-import 'package:flutter_course_app/Services/AuthServices/signin_screen.dart';
+import 'package:flutter_course_app/Features/AuthServices/auth_services.dart';
+import 'package:flutter_course_app/Features/Home%20Screen/home_show_poll_screen.dart';
+import 'package:flutter_course_app/Features/AuthServices/signin_screen.dart';
 import 'package:page_transition/page_transition.dart';
 
 class SplashScreen extends StatefulWidget {

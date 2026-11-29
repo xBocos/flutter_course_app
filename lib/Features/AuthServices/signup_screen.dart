@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_course_app/Services/AuthServices/auth_services.dart';
+import 'package:flutter_course_app/Features/AuthServices/auth_services.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_course_app/Provider/auth_provider.dart';
-import 'package:flutter_course_app/Services/AuthServices/forget_password_screen.dart';
+import 'package:flutter_course_app/Features/Provider/auth_provider.dart';
+import 'package:flutter_course_app/Features/AuthServices/forget_password_screen.dart';
 import 'package:page_transition/page_transition.dart';
 import 'signup_screen.dart';
 import 'auth_services.dart';
