@@ -8,6 +8,7 @@ import 'package:flutter_course_app/Features/Home%20Screen/create_poll_screen.dar
 import 'package:flutter_course_app/Features/Home%20Screen/edit_poll_screen.dart';
 import 'package:flutter_course_app/Features/AuthServices/signin_screen.dart';
 import 'package:page_transition/page_transition.dart';
+import 'package:geolocator/geolocator.dart';
 
 class HomeShowPollScreen extends StatefulWidget {
   const HomeShowPollScreen({super.key});
@@ -18,6 +19,25 @@ class HomeShowPollScreen extends StatefulWidget {
 
 class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
   final String _currentUserId = FirebaseAuth.instance.currentUser!.uid;
+  Position? _userPosition;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchUserLocation();
+  }
+
+  void _fetchUserLocation() async {
+    try {
+      Position position = await Geolocator.getCurrentPosition();
+      if (!mounted) return;
+      setState(() {
+        _userPosition = position;
+      });
+    } catch (e) {
+      debugPrint('Error fetching location: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +184,13 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
   }
 
   Widget _buildAllPolls() {
+    if (_userPosition == null) {
+      return const Center(
+        child: CircularProgressIndicator(
+          color: Colors.orange,
+        ),
+      );
+    }
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('polls')
@@ -177,7 +204,21 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
             ),
           );
         }
-        final polls = snapshot.data!.docs;
+        const double maxDistanceInMeters = 5000;
+        final allPolls = snapshot.data!.docs;
+        final polls = allPolls.where((element) {
+          final data = element.data() as Map<String, dynamic>;
+          if (data['position'] == null || data['position'] is! GeoPoint) {
+            return false;
+          }
+          final GeoPoint pollPosition = data['position'];
+          final double distance = Geolocator.distanceBetween(
+              _userPosition!.latitude,
+              _userPosition!.longitude,
+              pollPosition.latitude,
+              pollPosition.longitude);
+          return distance <= maxDistanceInMeters;
+        }).toList();
         return polls.isEmpty
             ? const Center(
                 child: Text(

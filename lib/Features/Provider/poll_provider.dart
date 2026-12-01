@@ -19,6 +19,7 @@ class PollProvider extends ChangeNotifier {
   ];
   final List<File?> optionImages = [null, null, null];
   final ImagePicker _imagePicker = ImagePicker();
+  GeoPoint? latLng;
   bool loader = false;
   List<String>? existingImages = [];
   List<dynamic> originalOptions = [];
@@ -234,6 +235,7 @@ class PollProvider extends ChangeNotifier {
       await pollDoc.set({
         'pollId': pollId,
         'title': titleController.text,
+        'position': latLng,
         'options': options,
         'createdAt': FieldValue.serverTimestamp(),
         'creatorId': userId,
@@ -262,6 +264,11 @@ class PollProvider extends ChangeNotifier {
     if (titleController.text.isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text("Title is required")));
+      return false;
+    }
+    if (latLng == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text("Location is required")));
       return false;
     }
 

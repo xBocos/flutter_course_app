@@ -1,5 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_course_app/Features/Home Screen/map_screen.dart';
 import 'package:flutter_course_app/Features/Provider/poll_provider.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
 class CreatePollScreen extends StatefulWidget {
@@ -105,22 +108,59 @@ class _CreatePollScreenState extends State<CreatePollScreen> {
               pollProvider.loader
                   ? const Center(
                       child: CircularProgressIndicator(color: Colors.orange))
-                  : ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.orangeAccent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.orangeAccent,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 10)),
+                              onPressed: () {
+                                pollProvider.checkSubmissionPossible(
+                                    widget.currentUserId, context);
+                              },
+                              child: const Text(
+                                "Create Poll",
+                                style: TextStyle(
+                                    fontSize: 14, color: Colors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orangeAccent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 10),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10)),
-                      onPressed: () {
-                        pollProvider.checkSubmissionPossible(
-                            widget.currentUserId, context);
-                      },
-                      child: const Text(
-                        "Create Poll",
-                        style: TextStyle(fontSize: 14, color: Colors.white),
-                      ),
+                          onPressed: () async {
+                            final LatLng? result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const MapScreen(),
+                              ),
+                            );
+                            if (result != null) {
+                              pollProvider.latLng =
+                                  GeoPoint(result.latitude, result.longitude);
+                            }
+                          },
+                          child: const Text(
+                            "Choose Location",
+                            style: TextStyle(fontSize: 14, color: Colors.white),
+                          ),
+                        ),
+                      ],
                     ),
             ],
           ),
