@@ -2,13 +2,16 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_course_app/Features/Home%20Screen/create_poll_screen.dart';
+import 'package:flutter_course_app/Features/ChatScreens/chat_screen.dart';
 import 'package:flutter_course_app/Features/Home%20Screen/edit_poll_screen.dart';
 import 'package:flutter_course_app/Features/AuthServices/signin_screen.dart';
+import 'package:flutter_course_app/Features/Payments/payment_services.dart';
+import 'package:flutter_course_app/Features/Payments/paypal_dialog.dart';
+import 'package:flutter_course_app/Features/Provider/poll_provider.dart';
 import 'package:page_transition/page_transition.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class HomeShowPollScreen extends StatefulWidget {
   const HomeShowPollScreen({super.key});
@@ -90,7 +93,7 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
               context,
               PageTransition(
                 type: PageTransitionType.fade,
-                child: CreatePollScreen(currentUserId: _currentUserId),
+                child: const ChatScreen(),
               ),
             );
           },
@@ -176,7 +179,7 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
                 itemCount: polls.length,
                 itemBuilder: (context, index) {
                   final poll = polls[index];
-                  return _buildPollCard(poll, showUserVote: false);
+                  return _buildPollCard(poll, showFeaturesBtn: true);
                 },
               );
       },
@@ -219,6 +222,13 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
               pollPosition.longitude);
           return distance <= maxDistanceInMeters;
         }).toList();
+        polls.sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>;
+          final bData = b.data() as Map<String, dynamic>;
+          final aFeatured = (aData['isFeatured'] ?? false) ? 1 : 0;
+          final bFeatured = (bData['isFeatured'] ?? false) ? 1 : 0;
+          return bFeatured.compareTo(aFeatured);
+        });
         return polls.isEmpty
             ? const Center(
                 child: Text(
@@ -241,10 +251,18 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
     );
   }
 
-  Widget _buildPollCard(DocumentSnapshot poll, {bool showUserVote = false}) {
+  Widget _buildPollCard(DocumentSnapshot poll,
+      {bool showUserVote = false, bool showFeaturesBtn = false}) {
     final data = poll.data() as Map<String, dynamic>;
     final options = data['options'] as List<dynamic>;
-
+    final pollId = data['pollId'] ?? poll.id;
+    bool isFeatured = data['isFeatured'] ?? false;
+    final Timestamp? expirationTimestamp = data['expirationDate'];
+    final DateTime? expirationDate = expirationTimestamp?.toDate();
+    if (expirationDate != null && !DateTime.now().isBefore(expirationDate)) {
+      isFeatured = false;
+      PollProvider.unfeaturePoll(pollId);
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: Container(
@@ -268,9 +286,12 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  isFeatured
+                      ? const Icon(Icons.star, color: Colors.orange)
+                      : Container(),
                   Expanded(
                     child: Text(
-                      data['title'],
+                      data['title'] ?? '',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 18,
@@ -317,7 +338,7 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              options[i]['name'],
+                              options[i]['name'] ?? '',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w500,
@@ -382,6 +403,34 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    showFeaturesBtn && !isFeatured
+                        ? TextButton.icon(
+                            onPressed: () async {
+                              String result = await initiatePaypalPayment(
+                                  context, "5.00", "0.00");
+                              if (!context.mounted) return;
+                              if (result != "failed") {
+                                PollProvider.featurePoll(pollId);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text(
+                                            'Congratulations! This poll is now featured')));
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text(PaymentServices
+                                            .paypalErrorMessage)));
+                              }
+                            },
+                            icon: const Icon(Icons.star_purple500_outlined,
+                                color: Colors.orange),
+                            label: const Text(
+                              'Feature',
+                              style:
+                                  TextStyle(fontSize: 12, color: Colors.orange),
+                            ),
+                          )
+                        : Container(),
                     TextButton.icon(
                       onPressed: () {
                         Navigator.push(
@@ -391,10 +440,11 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
                           ),
                         );
                       },
-                      icon: const Icon(Icons.edit, color: Colors.orange),
+                      icon: const Icon(Icons.edit, color: Colors.deepOrange),
                       label: const Text(
                         'Edit',
-                        style: TextStyle(color: Colors.orange),
+                        style:
+                            TextStyle(fontSize: 12, color: Colors.deepOrange),
                       ),
                     ),
                     const SizedBox(width: 5),
@@ -405,7 +455,7 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
                       icon: const Icon(Icons.delete, color: Colors.red),
                       label: const Text(
                         'Delete',
-                        style: TextStyle(color: Colors.red),
+                        style: TextStyle(fontSize: 12, color: Colors.red),
                       ),
                     ),
                   ],
@@ -471,20 +521,24 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
           .get();
       if (pollDoc.exists) {
         List<dynamic> options = pollDoc['options'] ?? [];
+        final List<String> filesToDelete = [];
+
         for (var option in options) {
           String imageUrl = option['imageUrl'] ?? '';
-          if (imageUrl.startsWith('http')) {
-            String? filepath = Uri.decodeFull(
-              Uri.parse(imageUrl).pathSegments.lastWhere(
-                    (element) => element.contains('poll'),
-                    orElse: () => '',
-                  ),
-            );
-            if (filepath.isNotEmpty) {
-              await FirebaseStorage.instance.ref(filepath).delete();
+          if (imageUrl.contains('poll_images')) {
+            String fileName = Uri.parse(imageUrl).pathSegments.last;
+            if (fileName.isNotEmpty) {
+              filesToDelete.add(fileName);
             }
           }
         }
+
+        if (filesToDelete.isNotEmpty) {
+          await Supabase.instance.client.storage
+              .from('poll_images')
+              .remove(filesToDelete);
+        }
+
         await FirebaseFirestore.instance
             .collection('polls')
             .doc(pollId)

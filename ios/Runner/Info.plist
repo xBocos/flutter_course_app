@@ -36,6 +36,15 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<Key>CFBundleURLTypes</Key>
+	<array>
+	<dict>
+			<Key>CFBundleURLSchemes</Key>
+			<array>
+			<String>dynamicpollapp</String>
+			</array>
+	</dict>
+	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
 import 'dart:math' as math;
@@ -7,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_course_app/Features/Services/connectivity_service.dart';
 import 'package:flutter_course_app/Features/helper/prefs_helper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helper/database_helper.dart';
 
@@ -24,8 +24,27 @@ class PollProvider extends ChangeNotifier {
   List<String>? existingImages = [];
   List<dynamic> originalOptions = [];
 
+  static const String _bucketName = 'poll_images';
+
   PollProvider() {
     startConnectivitySync();
+  }
+
+  /// Sube una imagen al bucket de Supabase Storage y retorna su URL pública
+  Future<String> _uploadImageToSupabase(
+      File file, String pollId, int optionIndex) async {
+    final supabase = Supabase.instance.client;
+    final String extension = file.path.split('.').last;
+    final String fileName =
+        '${pollId}_opt_${optionIndex}_${DateTime.now().millisecondsSinceEpoch}.$extension';
+
+    await supabase.storage.from(_bucketName).upload(
+          fileName,
+          file,
+          fileOptions: const FileOptions(upsert: true),
+        );
+
+    return supabase.storage.from(_bucketName).getPublicUrl(fileName);
   }
 
   void startConnectivitySync() {
@@ -40,9 +59,9 @@ class PollProvider extends ChangeNotifier {
   Future<void> pickimage(int i) async {
     final pickedFile = await _imagePicker.pickImage(
       source: ImageSource.gallery,
-      maxWidth: 250,
-      maxHeight: 250,
-      imageQuality: 30,
+      maxWidth: 600,
+      maxHeight: 600,
+      imageQuality: 75,
     );
     if (pickedFile != null) {
       optionImages[i] = File(pickedFile.path);
@@ -134,22 +153,21 @@ class PollProvider extends ChangeNotifier {
         final options = await db.getOptionsForPoll(poll['id']);
 
         if (status == 'add') {
-          final List<Map<String, dynamic>> firebaseOptions = [];
+          final List<dynamic> firebaseOptions = [];
           for (int i = 0; i < options.length; i++) {
             final option = options[i];
             final name = option['name'];
             final imagePath = option['imageUrl'];
-            String imageBase64 = '';
+            String imageUrl = '';
             if (imagePath != null && imagePath.isNotEmpty) {
               final imageFile = File(imagePath);
               if (await imageFile.exists()) {
-                final bytes = await imageFile.readAsBytes();
-                imageBase64 = base64Encode(bytes);
+                imageUrl = await _uploadImageToSupabase(imageFile, pollId, i);
               }
             }
             firebaseOptions.add({
               'name': name,
-              'imageUrl': imageBase64,
+              'imageUrl': imageUrl,
               'votes': option['votes'] ?? 0,
             });
           }
@@ -170,7 +188,7 @@ class PollProvider extends ChangeNotifier {
             'options': firebaseOptions,
           });
         } else if (status == 'update') {
-          final List<Map<String, dynamic>> firebaseOptions = [];
+          final List<dynamic> firebaseOptions = [];
           for (int i = 0; i < options.length; i++) {
             final option = options[i];
             final name = option['name'];
@@ -180,8 +198,8 @@ class PollProvider extends ChangeNotifier {
             if (imagePath.isNotEmpty && !imagePath.startsWith('http')) {
               final imageFile = File(imagePath);
               if (await imageFile.exists()) {
-                final bytes = await imageFile.readAsBytes();
-                imageData = base64Encode(bytes);
+                imageData =
+                    await _uploadImageToSupabase(imageFile, poll['id'], i);
               }
             }
 
@@ -220,14 +238,13 @@ class PollProvider extends ChangeNotifier {
       final List<dynamic> options = [];
 
       for (int i = 0; i < 3; i++) {
-        String imageBase64 = '';
+        String imageUrl = '';
         if (optionImages[i] != null) {
-          final bytes = await optionImages[i]!.readAsBytes();
-          imageBase64 = base64Encode(bytes);
+          imageUrl = await _uploadImageToSupabase(optionImages[i]!, pollId, i);
         }
         options.add({
           'name': optionNameControllers[i].text,
-          'imageUrl': imageBase64,
+          'imageUrl': imageUrl,
           'votes': 0,
         });
       }
@@ -297,6 +314,28 @@ class PollProvider extends ChangeNotifier {
     return true;
   }
 
+  static Future<void> featurePoll(String pollId) async {
+    var querySnapshot = await FirebaseFirestore.instance
+        .collection('polls')
+        .where('pollId', isEqualTo: pollId)
+        .limit(1)
+        .get();
+    if (querySnapshot.docs.isNotEmpty) {
+      final docRef = querySnapshot.docs.first.reference;
+      await docRef.update({
+        'isFeatured': true,
+        'expirationDate': DateTime.now().add(const Duration(days: 10))
+      });
+    }
+  }
+
+  static Future<void> unfeaturePoll(String pollId) async {
+    FirebaseFirestore.instance
+        .collection('polls')
+        .doc(pollId)
+        .update({'isFeatured': false, 'expirationDate': null});
+  }
+
   String generateRandomId([int length = 20]) {
     const chars =
         'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -311,13 +350,13 @@ class PollProvider extends ChangeNotifier {
     notifyListeners();
     final isOnline = await ConnectivityService().checkNow();
     try {
-      final List<Map<String, dynamic>> options = [];
+      final List<dynamic> options = [];
       for (int i = 0; i < optionNameControllers.length; i++) {
         String imageData = existingImages?[i] ?? '';
         if (optionImages[i] != null) {
           if (isOnline) {
-            final bytes = await optionImages[i]!.readAsBytes();
-            imageData = base64Encode(bytes);
+            imageData =
+                await _uploadImageToSupabase(optionImages[i]!, pollId, i);
           } else {
             imageData = optionImages[i]!.path;
           }
@@ -347,7 +386,8 @@ class PollProvider extends ChangeNotifier {
         );
       } else {
         final db = DatabaseHelper();
-        await db.updatePollWithOptions(pollId, titleController.text, options);
+        await db.updatePollWithOptions(
+            pollId, titleController.text, options.cast());
         await SyncPrefs.setUnsyncedStatus(true);
         resetForm();
         if (!context.mounted) return;
@@ -356,7 +396,7 @@ class PollProvider extends ChangeNotifier {
               content: Text("No internet. Poll update saved locally")),
         );
       }
-      Navigator.pop(context);
+      if (context.mounted) Navigator.pop(context);
     } catch (e) {
       log("Error editing poll: $e");
       if (!context.mounted) return;

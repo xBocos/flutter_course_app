@@ -3,21 +3,30 @@ import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_course_app/Features/Provider/auth_provider.dart';
+import 'package:flutter_course_app/Features/Provider/chat_provider.dart';
 import 'package:flutter_course_app/Features/Provider/poll_provider.dart';
 import 'package:flutter_course_app/Features/FirebaseNotifications/firebase_notification_service.dart';
 import 'package:flutter_course_app/Features/Onboarding/splash_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'firebase_options.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 FirebaseNotificationService firebaseNotificationService =
     FirebaseNotificationService();
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  await Supabase.initialize(
+    url: 'https://ggekiaahyqagwjbgjhpb.supabase.co',
+    anonKey: 'sb_publishable_fhK1ZM6m4w-XnuQiNBaHhw_Tqco1-N_',
+  );
+
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   runApp(const MyApp());
 }
@@ -52,7 +61,8 @@ class _MyAppState extends State<MyApp> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => PollProvider())
+        ChangeNotifierProvider(create: (_) => PollProvider()),
+        ChangeNotifierProvider(create: (_) => ChatProvider()),
       ],
       child: MaterialApp(
         title: 'Mi Aplicación',
