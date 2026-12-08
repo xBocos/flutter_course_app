@@ -1,8 +1,8 @@
-import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_course_app/Features/Home%20Screen/map_screen.dart';
 import 'package:flutter_course_app/Features/Provider/poll_provider.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 
 class EditPollScreen extends StatefulWidget {
@@ -21,27 +21,34 @@ class _EditPollScreenState extends State<EditPollScreen> {
     provider.initializePoll(widget.poll);
   }
 
-  Widget _buildExistingPreview(String imageData) {
-    if (imageData.startsWith('http')) {
-      return Image.network(
-        imageData,
-        width: 50,
-        height: 50,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _placeholderBox(),
-      );
-    }
-    try {
-      return Image.memory(
-        base64Decode(imageData),
-        width: 50,
-        height: 50,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _placeholderBox(),
-      );
-    } catch (_) {
+  Widget _buildSupabasePreview(String imageUrl) {
+    if (imageUrl.isEmpty) {
       return _placeholderBox();
     }
+    return Image.network(
+      imageUrl,
+      width: 50,
+      height: 50,
+      fit: BoxFit.cover,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return SizedBox(
+          width: 50,
+          height: 50,
+          child: Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.orange,
+              value: loadingProgress.expectedTotalBytes != null
+                  ? loadingProgress.cumulativeBytesLoaded /
+                      loadingProgress.expectedTotalBytes!
+                  : null,
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) => _placeholderBox(),
+    );
   }
 
   Widget _placeholderBox() {
@@ -124,13 +131,19 @@ class _EditPollScreenState extends State<EditPollScreen> {
                         child: pollProvider.optionImages[i] != null
                             ? ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
-                                child: Image.file(pollProvider.optionImages[i]!,
-                                    width: 50, height: 50, fit: BoxFit.cover),
+                                child: Image.file(
+                                  pollProvider.optionImages[i]!,
+                                  width: 50,
+                                  height: 50,
+                                  fit: BoxFit.cover,
+                                ),
                               )
-                            : pollProvider.existingImages?[i] != null
+                            : (pollProvider.existingImages != null &&
+                                    i < pollProvider.existingImages!.length &&
+                                    pollProvider.existingImages![i].isNotEmpty)
                                 ? ClipRRect(
                                     borderRadius: BorderRadius.circular(10),
-                                    child: _buildExistingPreview(
+                                    child: _buildSupabasePreview(
                                         pollProvider.existingImages![i]),
                                   )
                                 : _placeholderBox(),
@@ -142,21 +155,53 @@ class _EditPollScreenState extends State<EditPollScreen> {
               pollProvider.loader
                   ? const Center(
                       child: CircularProgressIndicator(color: Colors.orange))
-                  : ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.orangeAccent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.orangeAccent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 10)),
+                          onPressed: () {
+                            pollProvider.updatePoll(widget.poll.id, context);
+                          },
+                          child: const Text(
+                            "Edit Poll",
+                            style: TextStyle(fontSize: 14, color: Colors.white),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10)),
-                      onPressed: () {
-                        pollProvider.updatePoll(widget.poll.id, context);
-                      },
-                      child: const Text(
-                        "Edit Poll",
-                        style: TextStyle(fontSize: 14, color: Colors.white),
-                      ),
+                        ),
+                        const SizedBox(width: 10),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.orangeAccent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 10),
+                          ),
+                          onPressed: () async {
+                            final LatLng? result = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const MapScreen(),
+                              ),
+                            );
+                            if (result != null) {
+                              pollProvider.latLng =
+                                  GeoPoint(result.latitude, result.longitude);
+                            }
+                          },
+                          child: const Text(
+                            "Choose Location",
+                            style: TextStyle(fontSize: 14, color: Colors.white),
+                          ),
+                        ),
+                      ],
                     ),
             ],
           ),

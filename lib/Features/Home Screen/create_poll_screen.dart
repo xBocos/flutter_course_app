@@ -7,7 +7,15 @@ import 'package:provider/provider.dart';
 
 class CreatePollScreen extends StatefulWidget {
   final String currentUserId;
-  const CreatePollScreen({super.key, required this.currentUserId});
+  final String? initialTitle;
+  final List<String>? initialOptions;
+
+  const CreatePollScreen({
+    super.key,
+    required this.currentUserId,
+    this.initialTitle,
+    this.initialOptions,
+  });
 
   @override
   State<CreatePollScreen> createState() => _CreatePollScreenState();
@@ -18,7 +26,18 @@ class _CreatePollScreenState extends State<CreatePollScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<PollProvider>(context, listen: false).resetForm();
+      final pollProvider = Provider.of<PollProvider>(context, listen: false);
+      pollProvider.resetForm();
+
+      if (widget.initialTitle != null) {
+        pollProvider.titleController.text = widget.initialTitle!;
+      }
+      if (widget.initialOptions != null) {
+        for (int i = 0; i < 3 && i < widget.initialOptions!.length; i++) {
+          pollProvider.optionNameControllers[i].text =
+              widget.initialOptions![i];
+        }
+      }
     });
   }
 

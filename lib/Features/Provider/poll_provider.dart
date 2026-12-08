@@ -71,6 +71,7 @@ class PollProvider extends ChangeNotifier {
 
   void resetForm() {
     titleController.clear();
+    latLng = null;
     optionNameControllers = [
       TextEditingController(),
       TextEditingController(),
@@ -87,6 +88,7 @@ class PollProvider extends ChangeNotifier {
   void initializePoll(DocumentSnapshot poll) {
     final data = poll.data() as Map<String, dynamic>;
     titleController.text = data['title'] ?? '';
+    latLng = data['position'] as GeoPoint?;
 
     optionNameControllers.clear();
     optionImages.clear();
@@ -283,7 +285,7 @@ class PollProvider extends ChangeNotifier {
           .showSnackBar(const SnackBar(content: Text("Title is required")));
       return false;
     }
-    if (latLng == null) {
+    if (latLng == null && originalOptions.isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text("Location is required")));
       return false;
@@ -376,6 +378,7 @@ class PollProvider extends ChangeNotifier {
             .doc(pollId)
             .update({
           'title': titleController.text,
+          'position': latLng,
           'options': options,
         });
 

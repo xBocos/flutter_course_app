@@ -1,9 +1,8 @@
-import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_course_app/Features/ChatScreens/chat_screen.dart';
+import 'package:flutter_course_app/Features/Home%20Screen/create_poll_screen.dart';
 import 'package:flutter_course_app/Features/Home%20Screen/edit_poll_screen.dart';
 import 'package:flutter_course_app/Features/AuthServices/signin_screen.dart';
 import 'package:flutter_course_app/Features/Payments/payment_services.dart';
@@ -32,13 +31,60 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
 
   void _fetchUserLocation() async {
     try {
-      Position position = await Geolocator.getCurrentPosition();
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        setState(() {
+          _userPosition = Position(
+            latitude: 20.9674,
+            longitude: -89.5926,
+            timestamp: DateTime.now(),
+            accuracy: 0,
+            altitude: 0,
+            altitudeAccuracy: 0,
+            heading: 0,
+            headingAccuracy: 0,
+            speed: 0,
+            speedAccuracy: 0,
+          );
+        });
+        return;
+      }
+
+      Position? position = await Geolocator.getLastKnownPosition();
+      position ??= await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
       if (!mounted) return;
       setState(() {
         _userPosition = position;
       });
     } catch (e) {
       debugPrint('Error fetching location: $e');
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (!mounted) return;
+      setState(() {
+        _userPosition = lastKnown ??
+            Position(
+              latitude: 20.9674,
+              longitude: -89.5926,
+              timestamp: DateTime.now(),
+              accuracy: 0,
+              altitude: 0,
+              altitudeAccuracy: 0,
+              heading: 0,
+              headingAccuracy: 0,
+              speed: 0,
+              speedAccuracy: 0,
+            );
+      });
     }
   }
 
@@ -51,6 +97,19 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
           title: const Text("Create Poll"),
           centerTitle: true,
           actions: [
+            IconButton(
+              tooltip: 'AI Assistant',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  PageTransition(
+                    type: PageTransitionType.fade,
+                    child: const ChatScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.auto_awesome, color: Colors.deepPurple),
+            ),
             IconButton(
               onPressed: () async {
                 await FirebaseAuth.instance.signOut();
@@ -93,7 +152,7 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
               context,
               PageTransition(
                 type: PageTransitionType.fade,
-                child: const ChatScreen(),
+                child: CreatePollScreen(currentUserId: _currentUserId),
               ),
             );
           },
@@ -103,50 +162,44 @@ class _HomeShowPollScreenState extends State<HomeShowPollScreen> {
     );
   }
 
-  Widget _buildOptionImage(String imageData) {
-    if (imageData.isEmpty) {
+  Widget _buildOptionImage(String imageUrl) {
+    if (imageUrl.isEmpty) {
       return const Icon(
         Icons.image_not_supported,
         size: 50,
         color: Colors.grey,
       );
     }
-    if (imageData.startsWith('http')) {
-      return Image.network(
-        imageData,
-        height: 50,
-        width: 50,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) {
-          return const Icon(
-            Icons.image_not_supported,
-            size: 50,
-            color: Colors.grey,
-          );
-        },
-      );
-    }
-    try {
-      return Image.memory(
-        base64Decode(imageData),
-        height: 50,
-        width: 50,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) {
-          return const Icon(
-            Icons.image_not_supported,
-            size: 50,
-            color: Colors.grey,
-          );
-        },
-      );
-    } catch (_) {
-      return const Icon(
-        Icons.image_not_supported,
-        size: 50,
-        color: Colors.grey,
-      );
-    }
+    return Image.network(
+      imageUrl,
+      height: 50,
+      width: 50,
+      fit: BoxFit.cover,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return SizedBox(
+          height: 50,
+          width: 50,
+          child: Center(
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: Colors.orange,
+              value: loadingProgress.expectedTotalBytes != null
+                  ? loadingProgress.cumulativeBytesLoaded /
+                      loadingProgress.expectedTotalBytes!
+                  : null,
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        return const Icon(
+          Icons.image_not_supported,
+          size: 50,
+          color: Colors.grey,
+        );
+      },
+    );
   }
 
   Widget _buildPostedPolls() {

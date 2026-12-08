@@ -56,6 +56,8 @@ dependencies:
   flutter_paypal: ^0.2.1
   intl: ^0.20.2
   supabase_flutter: ^2.15.4
+  firebase_app_check: ^0.4.3
+  firebase_ai: ^3.11.0
 
 dependency_overrides:
   flutter_spinkit: 5.2.1
